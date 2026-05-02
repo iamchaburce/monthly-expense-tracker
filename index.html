@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Expense Tracker">
+<title>Monthly Expense Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0d1117;--surface:#161b22;--surface2:#1e2631;--border:#30363d;
+    --text:#e6edf3;--muted:#8b949e;--accent:#10b981;--accent2:#34d399;
+    --danger:#f87171;--warning:#fbbf24;--info:#60a5fa;--purple:#a78bfa;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:20px 20px 40px;}
+  h1,h2,h3{font-family:'Syne',sans-serif;}
+
+  .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px;}
+  .header-title{font-size:1.6rem;font-weight:800;letter-spacing:-0.5px;}
+  .header-title span{color:var(--accent);}
+  .month-nav{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 14px;}
+  .month-nav button{background:none;border:none;color:var(--accent);cursor:pointer;font-size:1.1rem;padding:2px 6px;border-radius:5px;transition:background 0.15s;}
+  .month-nav button:hover{background:var(--surface2);}
+  .month-label{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;min-width:130px;text-align:center;}
+
+  .main-grid{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;}
+  @media(max-width:900px){.main-grid{grid-template-columns:1fr;}}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;}
+  .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;}
+
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .cal-day-name{text-align:center;font-size:0.7rem;font-weight:600;color:var(--muted);padding:4px 0;text-transform:uppercase;}
+  .cal-cell{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 2px 2px;cursor:pointer;font-size:0.8rem;transition:background 0.15s;border:1.5px solid transparent;min-height:44px;}
+  .cal-cell:hover{background:var(--surface2);}
+  .cal-cell.empty{pointer-events:none;}
+  .cal-cell.today{border-color:var(--accent);}
+  .cal-cell.has-bills{background:rgba(248,113,113,0.08);border-color:rgba(248,113,113,0.3);}
+  .cal-cell.has-loans{background:rgba(167,139,250,0.08);border-color:rgba(167,139,250,0.3);}
+  .cal-cell.has-both{background:rgba(251,191,36,0.08);border-color:rgba(251,191,36,0.3);}
+  .cal-cell.selected{background:rgba(16,185,129,0.15);border-color:var(--accent)!important;}
+  .cal-day-num{font-weight:600;font-size:0.82rem;}
+  .cal-dots{display:flex;gap:2px;margin-top:2px;flex-wrap:wrap;justify-content:center;}
+  .dot{width:5px;height:5px;border-radius:50%;}
+  .dot-bill{background:var(--danger);}.dot-loan{background:var(--purple);}
+
+  .legend{display:flex;gap:14px;margin-top:12px;flex-wrap:wrap;}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:0.75rem;color:var(--muted);}
+  .legend-dot{width:8px;height:8px;border-radius:50%;}
+
+  .summary-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+  .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+  .summary-label{font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;}
+  .summary-val{font-family:'Syne',sans-serif;font-size:1.25rem;font-weight:700;}
+  .val-red{color:var(--danger);}.val-green{color:var(--accent);}.val-purple{color:var(--purple);}
+  .progress-bar-wrap{margin-top:8px;}
+  .progress-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+  .progress-fill{height:100%;border-radius:3px;transition:width 0.5s;background:var(--accent);}
+  .progress-fill.warn{background:var(--warning);}.progress-fill.dngr{background:var(--danger);}
+
+  .sidebar{display:flex;flex-direction:column;gap:16px;}
+  .form-group{margin-bottom:12px;}
+  .form-group label{display:block;font-size:0.78rem;color:var(--muted);margin-bottom:5px;font-weight:500;}
+  .form-group input,.form-group select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;font-size:0.88rem;font-family:'DM Sans',sans-serif;outline:none;transition:border-color 0.15s;}
+  .form-group input:focus,.form-group select:focus{border-color:var(--accent);}
+  .form-group input.err{border-color:var(--danger);}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .btn{width:100%;padding:10px;border-radius:8px;border:none;font-family:'Syne',sans-serif;font-weight:700;font-size:0.88rem;cursor:pointer;transition:all 0.15s;}
+  .btn-primary{background:var(--accent);color:#0d1117;}.btn-primary:hover{background:var(--accent2);}
+  .btn-danger{background:var(--danger);color:#fff;}
+  .btn-ghost{background:var(--surface2);color:var(--muted);border:1px solid var(--border);}
+  .btn-sm{width:auto;padding:6px 14px;font-size:0.8rem;}
+
+  .upcoming-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;}
+  .bill-item{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:9px;padding:10px 12px;border-left:3px solid transparent;position:relative;}
+  .bill-item.type-bill{border-left-color:var(--danger);}
+  .bill-item.type-loan{border-left-color:var(--purple);}
+  .bill-item.type-other{border-left-color:var(--info);}
+  .bill-item.paid{opacity:0.45;}
+  .bill-icon{font-size:1.1rem;flex-shrink:0;}
+  .bill-info{flex:1;min-width:0;}
+  .bill-name{font-weight:600;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bill-date{font-size:0.72rem;color:var(--muted);margin-top:1px;}
+  .bill-amount{font-family:'Syne',sans-serif;font-weight:700;font-size:0.9rem;flex-shrink:0;}
+  .bill-actions{display:flex;gap:5px;flex-shrink:0;}
+  .icon-btn{background:none;border:none;cursor:pointer;color:var(--muted);padding:3px;border-radius:5px;font-size:0.85rem;transition:color 0.15s;}
+  .icon-btn:hover{color:var(--text);}
+  .icon-btn.check:hover{color:var(--accent);}.icon-btn.del:hover{color:var(--danger);}
+  .paid-badge{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(16,185,129,0.12);color:var(--accent);font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;}
+
+  .urgent-banner{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);border-radius:10px;padding:12px 14px;display:none;}
+  .urgent-banner.show{display:block;}
+  .urgent-title{font-family:'Syne',sans-serif;font-weight:700;font-size:0.82rem;color:var(--danger);margin-bottom:6px;}
+  .urgent-item{font-size:0.78rem;color:var(--muted);margin-bottom:2px;}
+  .urgent-item span{color:var(--text);font-weight:600;}
+
+  .day-popup{background:var(--surface2);border:1px solid var(--accent);border-radius:10px;padding:12px 14px;margin-top:10px;display:none;}
+  .day-popup.show{display:block;}
+  .day-popup-title{font-family:'Syne',sans-serif;font-weight:700;font-size:0.85rem;color:var(--accent);margin-bottom:8px;}
+  .day-popup-item{font-size:0.8rem;padding:4px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;}
+  .day-popup-item:last-child{border-bottom:none;}
+
+  ::-webkit-scrollbar{width:5px;}::-webkit-scrollbar-track{background:var(--surface);}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+  .tab-row{display:flex;gap:8px;margin-bottom:14px;}
+  .tab-btn{flex:1;padding:7px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:0.82rem;transition:all 0.15s;}
+  .tab-btn.active{background:rgba(16,185,129,0.15);border-color:var(--accent);color:var(--accent);font-weight:600;}
+  .empty-state{text-align:center;color:var(--muted);font-size:0.82rem;padding:20px 0;}
+
+  /* MODAL */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:999;opacity:0;pointer-events:none;transition:opacity 0.2s;padding:20px;}
+  .modal-overlay.show{opacity:1;pointer-events:all;}
+  .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:26px 24px;width:100%;max-width:340px;transform:translateY(24px);transition:transform 0.2s;}
+  .modal-overlay.show .modal-box{transform:translateY(0);}
+  .modal-icon{font-size:2rem;margin-bottom:10px;}
+  .modal-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;margin-bottom:6px;}
+  .modal-msg{font-size:0.85rem;color:var(--muted);margin-bottom:20px;line-height:1.55;}
+  .modal-actions{display:flex;gap:10px;}
+  .modal-actions .btn{margin:0;flex:1;}
+
+  /* TOAST */
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 22px;font-size:0.85rem;font-weight:500;z-index:1000;transition:transform 0.3s,opacity 0.3s;opacity:0;pointer-events:none;white-space:nowrap;}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+  .toast.success{border-color:var(--accent);color:var(--accent);}
+  .toast.error-t{border-color:var(--danger);color:var(--danger);}
+
+  /* SETUP BANNER */
+  .setup-banner{background:rgba(96,165,250,0.1);border:1px solid rgba(96,165,250,0.3);border-radius:12px;padding:14px 18px;margin-bottom:16px;}
+  .setup-title{font-family:'Syne',sans-serif;font-weight:700;font-size:0.85rem;color:var(--info);margin-bottom:8px;}
+  .setup-url-row{display:flex;gap:8px;align-items:center;}
+  .setup-url-row input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font-size:0.82rem;outline:none;}
+  .setup-url-row input:focus{border-color:var(--info);}
+
+  /* SYNC STATUS */
+  .sync-status{display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--muted);margin-top:8px;}
+  .sync-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+  .sync-dot.ok{background:var(--accent);animation:pulse 2s infinite;}
+  .sync-dot.err{background:var(--danger);}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+  /* INSTALL */
+  .install-banner{display:none;align-items:center;justify-content:space-between;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:10px 14px;margin-bottom:16px;gap:10px;}
+  .install-banner.show{display:flex;}
+  .install-text{font-size:0.82rem;}.install-text b{color:var(--accent);}
+  .btn-install{background:var(--accent);color:#0d1117;border:none;border-radius:7px;padding:7px 14px;font-family:'Syne',sans-serif;font-weight:700;font-size:0.8rem;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <div class="modal-icon" id="mIcon">⚠️</div>
+    <div class="modal-title" id="mTitle"></div>
+    <div class="modal-msg" id="mMsg"></div>
+    <div class="modal-actions" id="mActions"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- INSTALL BANNER -->
+<div class="install-banner" id="installBanner">
+  <div class="install-text">📲 <b>Install as App</b> — add to home screen!</div>
+  <button class="btn-install" id="installBtn">Install</button>
+</div>
+
+<!-- SETUP BANNER -->
+<div class="setup-banner" id="setupBanner">
+  <div class="setup-title">🔗 Connect to Google Sheets</div>
+  <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">I-paste ang Apps Script Web App URL mo para mag-sync ang data.</div>
+  <div class="setup-url-row">
+    <input type="text" id="gasUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <button class="btn btn-primary btn-sm" onclick="saveGasUrl()">Connect</button>
+  </div>
+  <div class="sync-status" id="syncStatus">
+    <div class="sync-dot" id="syncDot"></div>
+    <span id="syncMsg">Not connected</span>
+  </div>
+</div>
+
+<div class="header">
+  <div>
+    <div class="header-title">💸 Monthly <span>Expense</span> Tracker</div>
+    <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">Bills · Loans · Calendar View</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button class="btn btn-ghost btn-sm" onclick="syncFromSheets()" title="Sync from Google Sheets" style="width:auto;padding:6px 12px;font-size:0.8rem;">🔄 Sync</button>
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">‹</button>
+      <div class="month-label" id="monthLabel"></div>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+  </div>
+</div>
+
+<div class="summary-strip">
+  <div class="summary-card">
+    <div class="summary-label">Total Due</div>
+    <div class="summary-val val-red" id="sumTotal">₱0</div>
+  </div>
+  <div class="summary-card">
+    <div class="summary-label">Paid</div>
+    <div class="summary-val val-green" id="sumPaid">₱0</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="paidBar" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="summary-card">
+    <div class="summary-label">Remaining</div>
+    <div class="summary-val val-purple" id="sumRemaining">₱0</div>
+  </div>
+</div>
+
+<div class="main-grid">
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="urgent-banner" id="urgentBanner">
+      <div class="urgent-title">⚠️ Due within 3 days!</div>
+      <div id="urgentItems"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📅 Calendar</div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--danger)"></div> Bills</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Loans</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--info)"></div> Other</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Today</div>
+      </div>
+      <div class="day-popup" id="dayPopup">
+        <div class="day-popup-title" id="dayPopupTitle"></div>
+        <div id="dayPopupItems"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 This Month's Expenses</div>
+      <div class="tab-row">
+        <button class="tab-btn active" onclick="filterView('all',this)">All</button>
+        <button class="tab-btn" onclick="filterView('bill',this)">Bills</button>
+        <button class="tab-btn" onclick="filterView('loan',this)">Loans</button>
+        <button class="tab-btn" onclick="filterView('other',this)">Other</button>
+        <button class="tab-btn" onclick="filterView('unpaid',this)">Unpaid</button>
+      </div>
+      <div class="upcoming-list" id="mainList"></div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <div class="card-title">➕ Add Expense</div>
+      <div class="form-group">
+        <label>Name / Description</label>
+        <input type="text" id="fName" placeholder="e.g. Meralco Bill, BDO Loan...">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Amount (₱)</label>
+          <input type="number" id="fAmount" placeholder="0.00" inputmode="decimal">
+        </div>
+        <div class="form-group">
+          <label>Due Day</label>
+          <input type="number" id="fDay" placeholder="1-31" min="1" max="31" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Type</label>
+          <select id="fType">
+            <option value="bill">Bill</option>
+            <option value="loan">Loan</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Recurring?</label>
+          <select id="fRecurring">
+            <option value="monthly">Monthly</option>
+            <option value="once">One-time</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" onclick="addExpense()" style="flex:1;">Add to Tracker</button>
+        <button class="btn btn-ghost" onclick="pushToSheets()" style="width:auto;padding:10px 14px;" title="Save to Google Sheets">☁️</button>
+      </div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:6px;text-align:right;">☁️ = push changes to Sheets</div>
+    </div>
+    <div class="card">
+      <div class="card-title">📆 This Week's Dues</div>
+      <div id="weekList" class="upcoming-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── PWA SW ──
+if('serviceWorker' in navigator){
+  const sw=`const C='exp-v2';self.addEventListener('install',e=>{self.skipWaiting();});self.addEventListener('activate',e=>{e.waitUntil(clients.claim());});self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const cl=res.clone();caches.open(C).then(c=>c.put(e.request,cl));return res;}).catch(()=>caches.match(e.request))));});`;
+  const blob=new Blob([sw],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+}
+
+// ── PWA INSTALL ──
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('installBanner').classList.add('show');});
+document.getElementById('installBtn').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();const{outcome}=await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById('installBanner').classList.remove('show');if(outcome==='accepted')showToast('✅ App installed!','success');};
+
+// ── MODAL ──
+function showModal({icon='⚠️',title,msg,actions}){
+  document.getElementById('mIcon').textContent=icon;
+  document.getElementById('mTitle').textContent=title;
+  document.getElementById('mMsg').textContent=msg;
+  const el=document.getElementById('mActions');el.innerHTML='';
+  actions.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.cls||'btn-ghost');b.textContent=a.label;b.onclick=()=>{closeModal();a.fn&&a.fn();};el.appendChild(b);});
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('show');}
+document.getElementById('modalOverlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+// ── TOAST ──
+let toastTmr;
+function showToast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show '+type;clearTimeout(toastTmr);toastTmr=setTimeout(()=>t.classList.remove('show'),2600);}
+
+// ── STATE ──
+let today=new Date();
+let viewYear=today.getFullYear(),viewMonth=today.getMonth();
+let selectedDay=null,currentFilter='all';
+let expenses=JSON.parse(localStorage.getItem('exp_tracker')||'[]');
+let GAS_URL=localStorage.getItem('exp_gas_url')||'';
+
+if(!expenses.length){
+  expenses=[
+    {id:1,name:'Meralco',amount:3200,day:5,type:'bill',recurring:'monthly',paidMonths:[]},
+    {id:2,name:'PLDT Fiber',amount:1799,day:10,type:'bill',recurring:'monthly',paidMonths:[]},
+    {id:3,name:'BDO Personal Loan',amount:5800,day:15,type:'loan',recurring:'monthly',paidMonths:[]},
+    {id:4,name:'SSS Contribution',amount:1125,day:20,type:'bill',recurring:'monthly',paidMonths:[]},
+    {id:5,name:'Shopee PayLater',amount:2400,day:8,type:'loan',recurring:'monthly',paidMonths:[]},
+    {id:6,name:'Condo HOA',amount:2000,day:28,type:'other',recurring:'monthly',paidMonths:[]},
+  ];
+  save();
+}
+
+// ── GOOGLE SHEETS SYNC ──
+function saveGasUrl(){
+  const url=document.getElementById('gasUrl').value.trim();
+  if(!url||!url.includes('script.google.com')){
+    showToast('❌ Invalid URL','error-t');return;
+  }
+  GAS_URL=url;
+  localStorage.setItem('exp_gas_url',url);
+  document.getElementById('setupBanner').style.display='none';
+  showToast('✅ Connected!','success');
+  syncFromSheets();
+}
+
+function syncFromSheets(){
+  if(!GAS_URL){showToast('⚠️ No Sheets URL yet. Set it up above.','');return;}
+  setSyncStatus('syncing','Syncing...');
+  const cb='gasCallback_'+Date.now();
+  window[cb]=function(res){
+    delete window[cb];
+    if(res&&res.status==='ok'&&res.data){
+      // Merge: Sheets is source of truth for expense definitions; localStorage keeps paidMonths
+      const paidMap={};
+      expenses.forEach(e=>{if(e.paidMonths&&e.paidMonths.length)paidMap[e.name]=e.paidMonths;});
+      expenses=res.data.filter(r=>r.name&&r.dueday).map((r,i)=>({
+        id:i+1,
+        name:String(r.name),
+        amount:parseFloat(r.amount)||0,
+        day:parseInt(r.dueday)||1,
+        type:String(r.type||'other').toLowerCase(),
+        recurring:String(r.recurring||'monthly').toLowerCase(),
+        paidMonths:paidMap[String(r.name)]||[],
+      }));
+      save();render();
+      setSyncStatus('ok','Synced from Sheets');
+      showToast('✅ Synced from Google Sheets!','success');
+    } else {
+      setSyncStatus('err','Sync failed');
+      showToast('❌ Sync failed. Check your URL.','error-t');
+    }
+  };
+  const script=document.createElement('script');
+  script.onerror=()=>{setSyncStatus('err','Connection error');showToast('❌ Cannot reach Sheets','error-t');};
+  script.src=GAS_URL+'?callback='+cb;
+  document.body.appendChild(script);
+  setTimeout(()=>{if(window[cb]){delete window[cb];setSyncStatus('err','Timed out');}},8000);
+}
+
+function pushToSheets(){
+  if(!GAS_URL){showToast('⚠️ Connect to Sheets first.','');return;}
+  showToast('ℹ️ Push not needed — Sheets is source of truth. Add expenses directly sa Sheet.','');
+}
+
+function setSyncStatus(state,msg){
+  const dot=document.getElementById('syncDot');
+  const txt=document.getElementById('syncMsg');
+  if(dot)dot.className='sync-dot'+(state==='ok'?' ok':state==='err'?' err':'');
+  if(txt)txt.textContent=msg;
+}
+
+// Init URL
+if(GAS_URL){
+  document.getElementById('gasUrl').value=GAS_URL;
+  document.getElementById('setupBanner').style.display='block';
+  setSyncStatus('','URL saved — click Sync to refresh');
+}
+
+function save(){localStorage.setItem('exp_tracker',JSON.stringify(expenses));}
+function mk(y,m){return y+'-'+m;}
+function isPaid(e){return e.paidMonths&&e.paidMonths.includes(mk(viewYear,viewMonth));}
+function getME(){return expenses.filter(e=>e.recurring==='monthly'||!e.addedMonth||e.addedMonth===mk(viewYear,viewMonth));}
+function tIcon(t){return t==='bill'?'⚡':t==='loan'?'🏦':'📦';}
+function tColor(t){return t==='bill'?'var(--danger)':t==='loan'?'var(--purple)':'var(--info)';}
+
+// ── CALENDAR ──
+function buildCal(){
+  const g=document.getElementById('calGrid');g.innerHTML='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{const el=document.createElement('div');el.className='cal-day-name';el.textContent=d;g.appendChild(el);});
+  const first=new Date(viewYear,viewMonth,1).getDay();
+  const dim=new Date(viewYear,viewMonth+1,0).getDate();
+  const dm={};getME().forEach(e=>{if(!dm[e.day])dm[e.day]=[];dm[e.day].push(e);});
+  for(let i=0;i<first;i++){const el=document.createElement('div');el.className='cal-cell empty';g.appendChild(el);}
+  for(let d=1;d<=dim;d++){
+    const cell=document.createElement('div');cell.className='cal-cell';
+    const isT=d===today.getDate()&&viewMonth===today.getMonth()&&viewYear===today.getFullYear();
+    if(isT)cell.classList.add('today');
+    if(selectedDay===d)cell.classList.add('selected');
+    const items=dm[d]||[];
+    const hb=items.some(e=>e.type==='bill'),hl=items.some(e=>e.type==='loan');
+    if(hb&&hl)cell.classList.add('has-both');else if(hb)cell.classList.add('has-bills');else if(hl)cell.classList.add('has-loans');
+    const n=document.createElement('div');n.className='cal-day-num';n.textContent=d;cell.appendChild(n);
+    if(items.length){const dots=document.createElement('div');dots.className='cal-dots';items.slice(0,3).forEach(e=>{const dot=document.createElement('div');dot.className='dot dot-'+(e.type==='loan'?'loan':'bill');if(e.type==='other')dot.style.background='var(--info)';dots.appendChild(dot);});cell.appendChild(dots);}
+    cell.onclick=()=>selDay(d,items);g.appendChild(cell);
+  }
+}
+
+function selDay(d,items){
+  selectedDay=d;buildCal();
+  const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('dayPopupTitle').textContent='📅 '+MN[viewMonth]+' '+d+' — '+items.length+' item(s)';
+  document.getElementById('dayPopupItems').innerHTML=items.length===0
+    ?'<div style="font-size:0.78rem;color:var(--muted)">No expenses on this day.</div>'
+    :items.map(e=>'<div class="day-popup-item"><span>'+tIcon(e.type)+' '+e.name+' '+(isPaid(e)?'✅':'')+'</span><span style="color:'+tColor(e.type)+';font-weight:600">₱'+Number(e.amount).toLocaleString()+'</span></div>').join('');
+  document.getElementById('dayPopup').classList.add('show');
+}
+
+function buildList(){
+  const list=document.getElementById('mainList');
+  let items=getME();
+  if(currentFilter==='bill')items=items.filter(e=>e.type==='bill');
+  else if(currentFilter==='loan')items=items.filter(e=>e.type==='loan');
+  else if(currentFilter==='other')items=items.filter(e=>e.type==='other');
+  else if(currentFilter==='unpaid')items=items.filter(e=>!isPaid(e));
+  items.sort((a,b)=>a.day-b.day);
+  if(!items.length){list.innerHTML='<div class="empty-state">No items found.</div>';return;}
+  list.innerHTML=items.map(e=>`
+    <div class="bill-item type-${e.type} ${isPaid(e)?'paid':''}">
+      <div class="bill-icon">${tIcon(e.type)}</div>
+      <div class="bill-info">
+        <div class="bill-name">${e.name}</div>
+        <div class="bill-date">Due: Day ${e.day} · ${e.recurring==='monthly'?'🔁 Monthly':'1️⃣ Once'}</div>
+      </div>
+      <div class="bill-amount" style="color:${tColor(e.type)}">₱${Number(e.amount).toLocaleString()}</div>
+      <div class="bill-actions">
+        <button class="icon-btn check" onclick="togglePaid(${e.id})">${isPaid(e)?'↩️':'✔️'}</button>
+        <button class="icon-btn del" onclick="confirmDel(${e.id},'${e.name.replace(/'/g,"\\'")}')">🗑️</button>
+      </div>
+      ${isPaid(e)?'<div class="paid-badge">Paid</div>':''}
+    </div>`).join('');
+}
+
+function buildWeek(){
+  const list=document.getElementById('weekList');
+  const td=new Date();
+  const sow=new Date(td);sow.setDate(td.getDate()-td.getDay());
+  const eow=new Date(sow);eow.setDate(sow.getDate()+6);
+  const items=getME().filter(e=>{const dd=new Date(viewYear,viewMonth,e.day);return dd>=sow&&dd<=eow;}).sort((a,b)=>a.day-b.day);
+  if(!items.length){list.innerHTML='<div class="empty-state">No dues this week 🎉</div>';return;}
+  list.innerHTML=items.map(e=>`<div class="bill-item type-${e.type} ${isPaid(e)?'paid':''}"><div class="bill-icon">${tIcon(e.type)}</div><div class="bill-info"><div class="bill-name">${e.name}</div><div class="bill-date">Day ${e.day}</div></div><div class="bill-amount" style="color:${tColor(e.type)}">₱${Number(e.amount).toLocaleString()}</div></div>`).join('');
+}
+
+function buildUrgent(){
+  const banner=document.getElementById('urgentBanner');
+  const urgent=getME().filter(e=>{if(isPaid(e))return false;const diff=e.day-today.getDate();return diff>=0&&diff<=3&&viewMonth===today.getMonth()&&viewYear===today.getFullYear();});
+  if(!urgent.length){banner.classList.remove('show');return;}
+  banner.classList.add('show');
+  document.getElementById('urgentItems').innerHTML=urgent.map(e=>`<div class="urgent-item">${tIcon(e.type)} <span>${e.name}</span> — ₱${Number(e.amount).toLocaleString()} — Due Day ${e.day}</div>`).join('');
+}
+
+function buildSummary(){
+  const items=getME();
+  const total=items.reduce((s,e)=>s+Number(e.amount),0);
+  const paid=items.filter(e=>isPaid(e)).reduce((s,e)=>s+Number(e.amount),0);
+  const rem=total-paid,pct=total>0?Math.round(paid/total*100):0;
+  document.getElementById('sumTotal').textContent='₱'+total.toLocaleString();
+  document.getElementById('sumPaid').textContent='₱'+paid.toLocaleString();
+  document.getElementById('sumRemaining').textContent='₱'+rem.toLocaleString();
+  const bar=document.getElementById('paidBar');bar.style.width=pct+'%';
+  bar.className='progress-fill'+(pct<40?' dngr':pct<75?' warn':'');
+}
+
+function togglePaid(id){
+  const e=expenses.find(x=>x.id===id);if(!e)return;
+  if(!e.paidMonths)e.paidMonths=[];
+  const key=mk(viewYear,viewMonth),idx=e.paidMonths.indexOf(key);
+  if(idx>-1){e.paidMonths.splice(idx,1);showToast('↩️ Marked unpaid','');}
+  else{e.paidMonths.push(key);showToast('✅ Marked as paid!','success');}
+  save();render();
+}
+
+function confirmDel(id,name){
+  showModal({icon:'🗑️',title:'Delete expense?',msg:'"'+name+'" will be removed from this device. Note: delete sa Google Sheet din para permanent.',
+    actions:[{label:'Cancel',cls:'btn-ghost'},{label:'Delete',cls:'btn-danger',fn:()=>{expenses=expenses.filter(e=>e.id!==id);save();render();showToast('🗑️ Deleted','error-t');}}]});
+}
+
+function addExpense(){
+  const nEl=document.getElementById('fName'),aEl=document.getElementById('fAmount'),dEl=document.getElementById('fDay');
+  const name=nEl.value.trim(),amt=parseFloat(aEl.value),day=parseInt(dEl.value);
+  const type=document.getElementById('fType').value,rec=document.getElementById('fRecurring').value;
+  [nEl,aEl,dEl].forEach(el=>el.classList.remove('err'));
+  const errs=[];
+  if(!name){nEl.classList.add('err');errs.push('Name');}
+  if(!amt||amt<=0){aEl.classList.add('err');errs.push('Amount');}
+  if(!day||day<1||day>31){dEl.classList.add('err');errs.push('Due Day');}
+  if(errs.length){showModal({icon:'📝',title:'Incomplete fields',msg:'Please fill in: '+errs.join(', ')+'.',actions:[{label:'OK, got it!',cls:'btn-primary'}]});return;}
+  expenses.push({id:Date.now(),name,amount:amt,day,type,recurring:rec,paidMonths:[],addedMonth:rec==='once'?mk(viewYear,viewMonth):undefined});
+  save();nEl.value='';aEl.value='';dEl.value='';
+  showToast('✅ '+name+' added! Remember to also add it in your Google Sheet.','success');
+  render();
+}
+
+function filterView(f,btn){
+  currentFilter=f;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');buildList();
+}
+
+function changeMonth(d){
+  viewMonth+=d;if(viewMonth>11){viewMonth=0;viewYear++;}if(viewMonth<0){viewMonth=11;viewYear--;}
+  selectedDay=null;document.getElementById('dayPopup').classList.remove('show');render();
+}
+
+function render(){
+  const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('monthLabel').textContent=MN[viewMonth]+' '+viewYear;
+  buildCal();buildList();buildWeek();buildUrgent();buildSummary();
+}
+
+render();
+</script>
+</body>
+</html>
