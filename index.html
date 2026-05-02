@@ -359,17 +359,22 @@ function saveGasUrl(){
   syncFromSheets();
 }
 
-function syncFromSheets(){
+async function syncFromSheets(){
   if(!GAS_URL){showToast('⚠️ No Sheets URL yet. Set it up above.','');return;}
   setSyncStatus('syncing','Syncing...');
-  const cb='gasCallback_'+Date.now();
-  window[cb]=function(res){
-    delete window[cb];
-    if(res&&res.status==='ok'&&res.data){
-      // Merge: Sheets is source of truth for expense definitions; localStorage keeps paidMonths
+  try {
+    // Use fetch() — works on both mobile and desktop
+    const res = await fetch(GAS_URL, {
+      method: 'GET',
+      redirect: 'follow',
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if(data && data.status==='ok' && data.data){
+      // Preserve paidMonths from localStorage (user's local state)
       const paidMap={};
       expenses.forEach(e=>{if(e.paidMonths&&e.paidMonths.length)paidMap[e.name]=e.paidMonths;});
-      expenses=res.data.filter(r=>r.name&&r.dueday).map((r,i)=>({
+      expenses=data.data.filter(r=>r.name&&r.dueday).map((r,i)=>({
         id:i+1,
         name:String(r.name),
         amount:parseFloat(r.amount)||0,
@@ -382,15 +387,13 @@ function syncFromSheets(){
       setSyncStatus('ok','Synced from Sheets');
       showToast('✅ Synced from Google Sheets!','success');
     } else {
-      setSyncStatus('err','Sync failed');
-      showToast('❌ Sync failed. Check your URL.','error-t');
+      throw new Error('Bad response');
     }
-  };
-  const script=document.createElement('script');
-  script.onerror=()=>{setSyncStatus('err','Connection error');showToast('❌ Cannot reach Sheets','error-t');};
-  script.src=GAS_URL+'?callback='+cb;
-  document.body.appendChild(script);
-  setTimeout(()=>{if(window[cb]){delete window[cb];setSyncStatus('err','Timed out');}},8000);
+  } catch(err) {
+    console.error('Sync error:', err);
+    setSyncStatus('err','Cannot reach Sheets');
+    showToast('❌ Sync failed: ' + err.message,'error-t');
+  }
 }
 
 function pushToSheets(){
