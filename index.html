@@ -173,15 +173,17 @@
 
 <!-- SETUP BANNER -->
 <div class="setup-banner" id="setupBanner">
-  <div class="setup-title">🔗 Connect to Google Sheets</div>
-  <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">I-paste ang Apps Script Web App URL mo para mag-sync ang data.</div>
-  <div class="setup-url-row">
-    <input type="text" id="gasUrl" placeholder="https://script.google.com/macros/s/.../exec">
-    <button class="btn btn-primary btn-sm" onclick="saveGasUrl()">Connect</button>
+  <div class="setup-title">🔗 Google Sheets Sync</div>
+  <div style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+    Syncing via Vercel proxy — no CORS issues on mobile!<br>
+    Make sure <b style="color:var(--info)">GAS_URL</b> is set in your Vercel environment variables.
   </div>
-  <div class="sync-status" id="syncStatus">
-    <div class="sync-dot" id="syncDot"></div>
-    <span id="syncMsg">Not connected</span>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+    <div class="sync-status" id="syncStatus">
+      <div class="sync-dot" id="syncDot"></div>
+      <span id="syncMsg">Ready — click Sync to load</span>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="syncFromSheets()">🔄 Sync Now</button>
   </div>
 </div>
 
@@ -332,7 +334,7 @@ let today=new Date();
 let viewYear=today.getFullYear(),viewMonth=today.getMonth();
 let selectedDay=null,currentFilter='all';
 let expenses=JSON.parse(localStorage.getItem('exp_tracker')||'[]');
-let GAS_URL=localStorage.getItem('exp_gas_url')||'';
+// GAS_URL is handled server-side via Vercel env variable — proxy at /api/sync
 
 if(!expenses.length){
   expenses=[
@@ -347,27 +349,14 @@ if(!expenses.length){
 }
 
 // ── GOOGLE SHEETS SYNC ──
-function saveGasUrl(){
-  const url=document.getElementById('gasUrl').value.trim();
-  if(!url||!url.includes('script.google.com')){
-    showToast('❌ Invalid URL','error-t');return;
-  }
-  GAS_URL=url;
-  localStorage.setItem('exp_gas_url',url);
-  document.getElementById('setupBanner').style.display='none';
-  showToast('✅ Connected!','success');
-  syncFromSheets();
-}
+// saveGasUrl removed — GAS_URL is now a Vercel env variable (GAS_URL in project settings)
 
 async function syncFromSheets(){
-  if(!GAS_URL){showToast('⚠️ No Sheets URL yet. Set it up above.','');return;}
   setSyncStatus('syncing','Syncing...');
+  showToast('🔄 Syncing...','');
   try {
-    // Use fetch() — works on both mobile and desktop
-    const res = await fetch(GAS_URL, {
-      method: 'GET',
-      redirect: 'follow',
-    });
+    // Call Vercel proxy — no CORS issues on any device!
+    const res = await fetch('/api/sync');
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if(data && data.status==='ok' && data.data){
@@ -384,15 +373,17 @@ async function syncFromSheets(){
         paidMonths:paidMap[String(r.name)]||[],
       }));
       save();render();
-      setSyncStatus('ok','Synced from Sheets');
+      setSyncStatus('ok','Synced ✓ ' + new Date().toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'}));
       showToast('✅ Synced from Google Sheets!','success');
+    } else if(data && data.status==='error') {
+      throw new Error(data.message || 'Bad response from proxy');
     } else {
-      throw new Error('Bad response');
+      throw new Error('Unexpected response');
     }
   } catch(err) {
     console.error('Sync error:', err);
-    setSyncStatus('err','Cannot reach Sheets');
-    showToast('❌ Sync failed: ' + err.message,'error-t');
+    setSyncStatus('err','Sync failed');
+    showToast('❌ ' + err.message,'error-t');
   }
 }
 
@@ -408,12 +399,8 @@ function setSyncStatus(state,msg){
   if(txt)txt.textContent=msg;
 }
 
-// Init URL
-if(GAS_URL){
-  document.getElementById('gasUrl').value=GAS_URL;
-  document.getElementById('setupBanner').style.display='block';
-  setSyncStatus('','URL saved — click Sync to refresh');
-}
+// Show setup banner always (GAS_URL is now an env variable on Vercel)
+document.getElementById('setupBanner').style.display='block';
 
 function save(){localStorage.setItem('exp_tracker',JSON.stringify(expenses));}
 function mk(y,m){return y+'-'+m;}
